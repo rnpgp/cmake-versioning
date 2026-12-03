@@ -32,6 +32,15 @@ This module produces tags like these:
 
 * have `version.txt`, git commits, but no release tags: `0.15.1+git20210101.g24cc43a`
 
+A tag (or a `version.txt` entry) may carry a pre-release suffix, which is
+`rc`, `alpha`, `beta`, `pre`, `preview` or `dev` followed by an optional dot
+and a number, as in `v0.9.0-rc.1` or `v0.9.0-rc1`. The numeric version
+(`<prefix>_VERSION`) stays `0.9.0`, `<prefix>_VERSION_PRERELEASE` is `rc.1`
+(empty without a pre-release), and `<prefix>_VERSION_FULL` carries the suffix:
+
+* exact pre-release tag `v0.9.0-rc.1`: `0.9.0-rc.1`
+* committed after the pre-release tag: `0.9.0-rc.1+git20210101.1.g24cc43a`
+
 == Credits
 
 Copyright Ribose.
