@@ -38,6 +38,21 @@ expect_version() {
   done
 }
 
+# expect_prerelease <prerelease-regex> <the seven expect_version arguments>
+# Checks RNP_VERSION_PRERELEASE in addition to the variables expect_version
+# checks; it runs after expect_version and reuses its output.
+expect_prerelease() {
+  [[ $# -eq 8 ]] || exit 1
+  local expected=$1
+  shift
+  expect_version "$@"
+  value=$(grep -F "RNP_VERSION_PRERELEASE: " "$output" | cut -d : -f 2- | cut -c 2-)
+  if [[ $(echo "$value" | sed "s/^$expected$/XX/g") != 'XX' ]] ; then
+    echo "FAILURE: RNP_VERSION_PRERELEASE expected $expected, but found $value"
+    exit 1
+  fi
+}
+
 TDIR=$(_mktemp)
 cd ${TDIR}
 
@@ -109,6 +124,44 @@ expect_version \
   '0' \
   '+git[[:digit:]]\{8\}.1.'"$sha" \
   '0\.9\.0+git[[:digit:]]\{8\}.1.'"$sha"
+# exact pre-release tag
+git add file1
+git commit -m .
+sha=$(git rev-parse --short=7 --verify HEAD)
+git tag -a v0.9.1-rc.1 -m ''
+expect_prerelease \
+  'rc\.1' \
+  '0\.9\.1' \
+  '0' \
+  "$sha" \
+  'FALSE' \
+  '0' \
+  '' \
+  '0\.9\.1-rc\.1'
+# exact pre-release tag, dirty
+echo >> file1
+expect_prerelease \
+  'rc\.1' \
+  '0\.9\.1' \
+  '0' \
+  "$sha" \
+  'TRUE' \
+  '0' \
+  '+git[[:digit:]]\{8\}' \
+  '0\.9\.1-rc\.1+git[[:digit:]]\{8\}'
+# after pre-release tag
+git add file1
+git commit -m .
+sha=$(git rev-parse --short=7 --verify HEAD)
+expect_prerelease \
+  'rc\.1' \
+  '0\.9\.1' \
+  '1' \
+  "$sha" \
+  'FALSE' \
+  '0' \
+  '+git[[:digit:]]\{8\}\.1\.'"$sha" \
+  '0\.9\.1-rc\.1+git[[:digit:]]\{8\}\.1\.'"$sha"
 # master
 # add a few tags
 echo >> file1
@@ -190,6 +243,40 @@ expect_version \
   '0' \
   '+git[[:digit:]]\{8\}\.1\.24cc43a' \
   '0\.9\.0+git[[:digit:]]\{8\}\.1\.24cc43a'
+# pre-release from version.txt
+echo 'v0.9.0-rc.1-0-g6db3cc7' > version.txt
+expect_prerelease \
+  'rc\.1' \
+  '0\.9\.0' \
+  '0' \
+  '6db3cc7' \
+  'FALSE' \
+  '0' \
+  '' \
+  '0\.9\.0-rc\.1'
+# pre-release from version.txt, committed after the pre-release tag
+echo 'v0.9.0-rc.1-1-g24cc43a' > version.txt
+expect_prerelease \
+  'rc\.1' \
+  '0\.9\.0' \
+  '1' \
+  '24cc43a' \
+  'FALSE' \
+  '0' \
+  '+git[[:digit:]]\{8\}\.1\.24cc43a' \
+  '0\.9\.0-rc\.1+git[[:digit:]]\{8\}\.1\.24cc43a'
+# pre-release without the dot, dirty
+echo 'v0.9.0-rc2-0-g6db3cc7-dirty' > version.txt
+expect_prerelease \
+  'rc2' \
+  '0\.9\.0' \
+  '0' \
+  '6db3cc7' \
+  'TRUE' \
+  '0' \
+  '+git[[:digit:]]\{8\}' \
+  '0\.9\.0-rc2+git[[:digit:]]\{8\}'
+
 
 # we have version.txt, git commits, but no release tags
 cd "$(_mktemp)"
